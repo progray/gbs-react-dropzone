@@ -81,8 +81,13 @@ export type DropzoneState = DropzoneRef & {
   getInputProps: <T extends DropzoneInputProps>(props?: T) => T;
 };
 
+export type FileType = 'image' | 'pdf' | 'document' | 'spreadsheet' | 'presentation' | 'video' | 'audio' | 'file';
+
 export interface DropzoneRef {
   open: () => void;
+  getPreviewUrl: (file: File) => string | null;
+  revokePreviewUrls: (files: File[]) => void;
+  getFileType: (file: File) => FileType;
 }
 
 export interface DropzoneRootProps extends React.HTMLAttributes<HTMLElement> {
