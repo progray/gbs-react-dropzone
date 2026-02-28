@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>React Dropzone - 文件预览功能演示 (集成版)</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            margin: 0; padding: 20px; background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 900px; margin: 0 auto; background: white;
+            padding: 30px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        h1 { text-align: center; color: #333; margin-bottom: 10px; }
+        .subtitle { text-align: center; color: #666; margin-bottom: 30px; }
+        .dropzone {
+            border: 2px dashed #cccccc; border-radius: 8px; padding: 50px;
+            text-align: center; cursor: pointer; transition: all 0.2s; background-color: #fafafa;
+        }
+        .dropzone:hover { border-color: #999; }
+        .dropzone.active { border-color: #2196f3; background-color: #e3f2fd; }
+        .dropzone-icon { font-size: 48px; margin-bottom: 10px; }
+        .dropzone-text { font-size: 18px; color: #333; margin-bottom: 8px; }
+        .dropzone-hint { font-size: 14px; color: #666; }
+        .preview-container { margin-top: 30px; }
+        .preview-title { font-size: 20px; margin-bottom: 16px; color: #333; }
+        .file-list {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px;
+        }
+        .file-card {
+            border: 1px solid #e0e0e0; border-radius: 8px; padding: 12px;
+            background-color: #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .file-card:hover { transform: translateY(-2px); box-shadow: 0 4px 8px rgba(0,0,0,0.15); }
+        .file-type-badge {
+            display: inline-block; padding: 2px 8px; font-size: 10px;
+            background-color: #2196f3; color: white; border-radius: 12px;
+            margin-bottom: 8px; text-transform: uppercase; font-weight: bold;
+        }
+        .file-type-badge.pdf { background-color: #f44336; }
+        .file-type-badge.text { background-color: #4caf50; }
+        .file-type-badge.video { background-color: #9c27b0; }
+        .file-type-badge.audio { background-color: #ff9800; }
+        .file-type-badge.unknown { background-color: #999; }
+        .preview-content { width: 100%; height: 150px; border-radius: 4px; overflow: hidden; background-color: #f5f5f5; }
+        .preview-content img { width: 100%; height: 100%; object-fit: cover; }
+        .preview-content iframe { width: 100%; height: 100%; border: none; }
+        .preview-content .text-preview {
+            width: 100%; height: 100%; overflow: auto; padding: 8px; font-size: 11px;
+            font-family: 'Courier New', monospace; white-space: pre-wrap; word-break: break-all;
+            background-color: #263238; color: #aed581;
+        }
+        .preview-content video, .preview-content audio { width: 100%; max-height: 150px; }
+        .file-icon { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 48px; }
+        .file-info { margin-top: 8px; font-size: 12px; color: #666; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .remove-button {
+            margin-top: 8px; padding: 6px 12px; font-size: 12px; background-color: #ff4444;
+            color: white; border: none; border-radius: 4px; cursor: pointer; width: 100%;
+            transition: background-color 0.2s;
+        }
+        .remove-button:hover { background-color: #cc0000; }
+        .empty-state { text-align: center; padding: 40px; color: #999; }
+        .feature-list { background: #f8f9fa; padding: 20px; border-radius: 8px; margin-top: 30px; }
+        .feature-list h3 { margin-top: 0; color: #333; }
+        .feature-list ul { margin: 0; padding-left: 20px; }
+        .feature-list li { margin: 8px 0; color: #555; }
+        .code-block { background: #263238; color: #aed581; padding: 15px; border-radius: 4px; overflow-x: auto; font-family: monospace; font-size: 13px; margin: 15px 0; }
+        .toggle-section { margin: 20px 0; padding: 15px; background: #e3f2fd; border-radius: 8px; }
+        .toggle-button { padding: 10px 20px; background: #2196f3; color: white; border: none; border-radius: 4px; cursor: pointer; }
+        .toggle-button:hover { background: #1976d2; }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useCallback, useRef } = React;
+
+        // 模拟 react-dropzone 的核心功能（包含 generatePreviews）
+        function useDropzone(options = {}) {
+            const { onDrop, generatePreviews = false, accept } = options;
+            const [isDragActive, setIsDragActive] = useState(false);
+            const [acceptedFiles, setAcceptedFiles] = useState([]);
+            const inputRef = useRef(null);
+
+            const getRootProps = () => ({
+                onDragOver: (e) => { e.preventDefault(); setIsDragActive(true); },
+                onDragLeave: () => setIsDragActive(false),
+                onDrop: (e) => {
+                    e.preventDefault();
+                    setIsDragActive(false);
+                    const files = Array.from(e.dataTransfer.files);
+                    handleFiles(files);
+                },
+                onClick: () => inputRef.current?.click(),
+                className: `dropzone ${isDragActive ? 'active' : ''}`
+            });
+
+            const getInputProps = () => ({
+                type: 'file',
+                style: { display: 'none' },
+                ref: inputRef,
+                onChange: (e) => {
+                    const files = Array.from(e.target.files);
+                    handleFiles(files);
+                },
+                accept: accept ? Object.keys(accept).join(',') : undefined
+            });
+
+            const handleFiles = (files) => {
+                let processedFiles = files;
+                
+                // 生成预览 URL（核心功能）
+                if (generatePreviews && files.length > 0) {
+                    processedFiles = files.map(file => {
+                        if (!file.preview) {
+                            Object.defineProperty(file, 'preview', {
+                                value: URL.createObjectURL(file),
+                                writable: false,
+                                configurable: true
+                            });
+                        }
+                        return file;
+                    });
+                }
+
+                setAcceptedFiles(prev => [...prev, ...processedFiles.map(f => ({...f, id: Math.random().toString(36).substring(7)}))]);
+                if (onDrop) onDrop(processedFiles);
+            };
+
+            const removeFile = (fileToRemove) => {
+                setAcceptedFiles(prev => {
+                    const newFiles = prev.filter(f => f.id !== fileToRemove.id);
+                    if (fileToRemove.preview) URL.revokeObjectURL(fileToRemove.preview);
+                    return newFiles;
+                });
+            };
+
+            useEffect(() => {
+                return () => {
+                    acceptedFiles.forEach(f => f.preview && URL.revokeObjectURL(f.preview));
+                };
+            }, []);
+
+            return { getRootProps, getInputProps, isDragActive, acceptedFiles, removeFile };
+        }
+
+        // 文件类型检测
+        const getFileType = (file) => {
+            const type = file.type || '';
+            if (type.startsWith('image/')) return 'image';
+            if (type === 'application/pdf') return 'pdf';
+            if (type.startsWith('text/')) return 'text';
+            if (type.startsWith('video/')) return 'video';
+            if (type.startsWith('audio/')) return 'audio';
+            return 'unknown';
+        };
+
+        // 预览组件
+        const ImagePreview = ({ file, onRemove }) => (
+            <div className="file-card">
+                <span className="file-type-badge">图片</span>
+                <div className="preview-content">
+                    <img src={file.preview} alt={file.name} onLoad={() => URL.revokeObjectURL(file.preview)} />
+                </div>
+                <div className="file-info" title={file.name}>{file.name} ({(file.size/1024).toFixed(1)} KB)</div>
+                <button className="remove-button" onClick={onRemove}>删除</button>
+            </div>
+        );
+
+        const PdfPreview = ({ file, onRemove }) => (
+            <div className="file-card">
+                <span className="file-type-badge pdf">PDF</span>
+                <div className="preview-content">
+                    <iframe src={file.preview} title={file.name} />
+                </div>
+                <div className="file-info" title={file.name}>{file.name} ({(file.size/1024).toFixed(1)} KB)</div>
+                <button className="remove-button" onClick={onRemove}>删除</button>
+            </div>
+        );
+
+        const TextPreview = ({ file, onRemove }) => {
+            const [content, setContent] = useState('加载中...');
+            useEffect(() => {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const text = e.target.result;
+                    setContent(text.length > 300 ? text.substring(0, 300) + '...' : text);
+                };
+                reader.readAsText(file);
+            }, [file]);
+
+            return (
+                <div className="file-card">
+                    <span className="file-type-badge text">文本</span>
+                    <div className="preview-content"><div className="text-preview">{content}</div></div>
+                    <div className="file-info" title={file.name}>{file.name} ({(file.size/1024).toFixed(1)} KB)</div>
+                    <button className="remove-button" onClick={onRemove}>删除</button>
+                </div>
+            );
+        };
+
+        const VideoPreview = ({ file, onRemove }) => (
+            <div className="file-card">
+                <span className="file-type-badge video">视频</span>
+                <div className="preview-content">
+                    <video src={file.preview} controls onLoadedData={() => URL.revokeObjectURL(file.preview)} />
+                </div>
+                <div className="file-info" title={file.name}>{file.name} ({(file.size/1024/1024).toFixed(2)} MB)</div>
+                <button className="remove-button" onClick={onRemove}>删除</button>
+            </div>
+        );
+
+        const AudioPreview = ({ file, onRemove }) => (
+            <div className="file-card">
+                <span className="file-type-badge audio">音频</span>
+                <div className="preview-content"><div className="file-icon">🎵</div></div>
+                <audio src={file.preview} controls style={{width: '100%', marginTop: '8px'}} onLoadedData={() => URL.revokeObjectURL(file.preview)} />
+                <div className="file-info" title={file.name}>{file.name} ({(file.size/1024/1024).toFixed(2)} MB)</div>
+                <button className="remove-button" onClick={onRemove}>删除</button>
+            </div>
+        );
+
+        const UnknownPreview = ({ file, onRemove }) => (
+            <div className="file-card">
+                <span className="file-type-badge unknown">文件</span>
+                <div className="preview-content"><div className="file-icon">📄</div></div>
+                <div className="file-info" title={file.name}>{file.name} ({(file.size/1024).toFixed(1)} KB)</div>
+                <button className="remove-button" onClick={onRemove}>删除</button>
+            </div>
+        );
+
+        const FilePreview = ({ file, onRemove }) => {
+            const type = getFileType(file);
+            switch(type) {
+                case 'image': return <ImagePreview file={file} onRemove={onRemove} />;
+                case 'pdf': return <PdfPreview file={file} onRemove={onRemove} />;
+                case 'text': return <TextPreview file={file} onRemove={onRemove} />;
+                case 'video': return <VideoPreview file={file} onRemove={onRemove} />;
+                case 'audio': return <AudioPreview file={file} onRemove={onRemove} />;
+                default: return <UnknownPreview file={file} onRemove={onRemove} />;
+            }
+        };
+
+        // 主应用
+        function App() {
+            const { getRootProps, getInputProps, isDragActive, acceptedFiles, removeFile } = useDropzone({
+                generatePreviews: true, // 核心功能：启用自动生成预览
+                accept: {
+                    'image/*': [], 'application/pdf': [], 'text/*': [], 'video/*': [], 'audio/*': []
+                }
+            });
+
+            return (
+                <div className="container">
+                    <h1>📁 React Dropzone 文件预览（集成版）</h1>
+                    <p className="subtitle">使用 generatePreviews: true 自动为文件生成预览</p>
+
+                    <div className="toggle-section">
+                        <h3>核心代码示例</h3>
+                        <div className="code-block">{`const { getRootProps, getInputProps, acceptedFiles } = useDropzone({
+  generatePreviews: true,  // 启用自动预览生成
+  accept: { 'image/*': [], 'application/pdf': [] }
+});
+
+// 文件自动包含 preview 属性
+acceptedFiles.forEach(file => {
+  console.log(file.preview);  // blob URL
+});`}</div>
+                    </div>
+
+                    <div {...getRootProps()}>
+                        <input {...getInputProps()} />
+                        {isDragActive ? (
+                            <>
+                                <div className="dropzone-icon">📥</div>
+                                <div className="dropzone-text">释放文件以上传...</div>
+                            </>
+                        ) : (
+                            <>
+                                <div className="dropzone-icon">📁</div>
+                                <div className="dropzone-text">拖拽文件到此处，或点击选择文件</div>
+                                <div className="dropzone-hint">支持图片、PDF、文本、视频、音频等多种格式</div>
+                            </>
+                        )}
+                    </div>
+
+                    {acceptedFiles.length > 0 ? (
+                        <div className="preview-container">
+                            <h2 className="preview-title">已选择的文件 ({acceptedFiles.length})</h2>
+                            <div className="file-list">
+                                {acceptedFiles.map(file => (
+                                    <FilePreview key={file.id} file={file} onRemove={() => removeFile(file)} />
+                                ))}
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="empty-state"><p>暂无文件，请上传文件以查看预览效果</p></div>
+                    )}
+
+                    <div className="feature-list">
+                        <h3>集成特性</h3>
+                        <ul>
+                            <li>✅ <strong>内置预览生成</strong> - 只需设置 generatePreviews: true</li>
+                            <li>🖼️ <strong>图片预览</strong> - 自动显示缩略图</li>
+                            <li>📄 <strong>PDF 预览</strong> - iframe 嵌入显示</li>
+                            <li>📝 <strong>文本预览</strong> - 代码高亮显示</li>
+                            <li>🎬 <strong>视频/音频</strong> - 播放控件</li>
+                            <li>🏷️ <strong>类型标识</strong> - 彩色标签区分</li>
+                            <li>🗑️ <strong>删除功能</strong> - 单独删除文件</li>
+                            <li>🧹 <strong>内存管理</strong> - 自动清理 URL</li>
+                        </ul>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
