@@ -1,7 +1,9 @@
 import * as React from "react";
 
-import { FileWithPath } from "file-selector";
-export { FileWithPath };
+export interface FileWithPath extends File {
+  readonly path?: string;
+  readonly preview?: string;
+}
 export default function Dropzone(
   props: DropzoneProps & React.RefAttributes<DropzoneRef>
 ): React.ReactElement;
@@ -57,6 +59,7 @@ export type DropzoneOptions = Pick<React.HTMLProps<HTMLElement>, PropTypes> & {
   ) => FileError | readonly FileError[] | null;
   useFsAccessApi?: boolean;
   autoFocus?: boolean;
+  autoPreview?: boolean;
 };
 
 export type DropEvent =
