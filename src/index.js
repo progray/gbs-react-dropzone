@@ -734,6 +734,14 @@ export function useDropzone(props = {}) {
         const customErrors = validator ? validator(file) : null;
 
         if (accepted && sizeMatch && !customErrors) {
+          if (!file.preview) {
+            Object.defineProperty(file, 'preview', {
+              value: URL.createObjectURL(file),
+              writable: true,
+              enumerable: true,
+              configurable: true
+            });
+          }
           acceptedFiles.push(file);
         } else {
           let errors = [acceptError, sizeError];
@@ -1031,6 +1039,43 @@ export function useDropzone(props = {}) {
     [inputRef, accept, multiple, onDropCb, disabled]
   );
 
+  const getPreviewUrl = useCallback((file) => {
+    if (file.preview) {
+      return file.preview;
+    }
+    if (file.type.startsWith('image/') || file.type === 'application/pdf') {
+      const url = URL.createObjectURL(file);
+      Object.defineProperty(file, 'preview', {
+        value: url,
+        writable: true,
+        enumerable: true,
+        configurable: true
+      });
+      return url;
+    }
+    return null;
+  }, []);
+
+  const revokePreviewUrls = useCallback((files) => {
+    files.forEach((file) => {
+      if (file.preview) {
+        URL.revokeObjectURL(file.preview);
+        delete file.preview;
+      }
+    });
+  }, []);
+
+  const getFileType = useCallback((file) => {
+    if (file.type.startsWith('image/')) return 'image';
+    if (file.type === 'application/pdf') return 'pdf';
+    if (file.type.includes('word') || file.type.includes('document')) return 'document';
+    if (file.type.includes('excel') || file.type.includes('spreadsheet')) return 'spreadsheet';
+    if (file.type.includes('powerpoint') || file.type.includes('presentation')) return 'presentation';
+    if (file.type.startsWith('video/')) return 'video';
+    if (file.type.startsWith('audio/')) return 'audio';
+    return 'file';
+  }, []);
+
   return {
     ...state,
     isFocused: isFocused && !disabled,
@@ -1039,6 +1084,9 @@ export function useDropzone(props = {}) {
     rootRef,
     inputRef,
     open: composeHandler(openFileDialog),
+    getPreviewUrl,
+    revokePreviewUrls,
+    getFileType,
   };
 }
 
