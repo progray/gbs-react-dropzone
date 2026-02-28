@@ -69,6 +69,7 @@ const defaultProps = {
   validator: null,
   useFsAccessApi: false,
   autoFocus: false,
+  autoPreview: false,
 };
 
 Dropzone.defaultProps = defaultProps;
@@ -179,6 +180,14 @@ Dropzone.propTypes = {
    * Set to true to focus the root element on render
    */
   autoFocus: PropTypes.bool,
+
+  /**
+   * If true, the dropzone will automatically generate preview URLs for accepted files
+   * using URL.createObjectURL() and attach them as `preview` property on each File object.
+   * This is useful for displaying image/PDF previews before upload.
+   * The URLs are automatically revoked when files change to avoid memory leaks.
+   */
+  autoPreview: PropTypes.bool,
 
   /**
    * Cb for when the `dragenter` event occurs.
@@ -448,6 +457,7 @@ export function useDropzone(props = {}) {
     onFileDialogOpen,
     useFsAccessApi,
     autoFocus,
+    autoPreview,
     preventDropOnDocument,
     noClick,
     noKeyboard,
@@ -480,6 +490,8 @@ export function useDropzone(props = {}) {
   const rootRef = useRef(null);
 
   const inputRef = useRef(null);
+
+  const previewUrlsRef = useRef([]);
 
   const [state, dispatch] = useReducer(reducer, initialState);
   const { isFocused, isFileDialogActive } = state;
@@ -727,6 +739,7 @@ export function useDropzone(props = {}) {
     (files, event) => {
       const acceptedFiles = [];
       const fileRejections = [];
+      const newPreviewUrls = [];
 
       files.forEach((file) => {
         const [accepted, acceptError] = fileAccepted(file, acceptAttr);
@@ -734,6 +747,15 @@ export function useDropzone(props = {}) {
         const customErrors = validator ? validator(file) : null;
 
         if (accepted && sizeMatch && !customErrors) {
+          if (autoPreview) {
+            const previewUrl = URL.createObjectURL(file);
+            newPreviewUrls.push(previewUrl);
+            Object.defineProperty(file, "preview", {
+              value: previewUrl,
+              writable: false,
+              configurable: true,
+            });
+          }
           acceptedFiles.push(file);
         } else {
           let errors = [acceptError, sizeError];
@@ -750,12 +772,14 @@ export function useDropzone(props = {}) {
         (!multiple && acceptedFiles.length > 1) ||
         (multiple && maxFiles >= 1 && acceptedFiles.length > maxFiles)
       ) {
-        // Reject everything and empty accepted files
         acceptedFiles.forEach((file) => {
           fileRejections.push({ file, errors: [TOO_MANY_FILES_REJECTION] });
         });
         acceptedFiles.splice(0);
       }
+
+      previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+      previewUrlsRef.current = newPreviewUrls;
 
       dispatch({
         acceptedFiles,
@@ -786,6 +810,7 @@ export function useDropzone(props = {}) {
       onDropAccepted,
       onDropRejected,
       validator,
+      autoPreview,
     ]
   );
 
@@ -1030,6 +1055,12 @@ export function useDropzone(props = {}) {
       },
     [inputRef, accept, multiple, onDropCb, disabled]
   );
+
+  useEffect(() => {
+    return () => {
+      previewUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    };
+  }, []);
 
   return {
     ...state,
