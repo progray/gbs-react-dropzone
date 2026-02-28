@@ -69,6 +69,7 @@ const defaultProps = {
   validator: null,
   useFsAccessApi: false,
   autoFocus: false,
+  generatePreviews: false,
 };
 
 Dropzone.defaultProps = defaultProps;
@@ -179,6 +180,13 @@ Dropzone.propTypes = {
    * Set to true to focus the root element on render
    */
   autoFocus: PropTypes.bool,
+
+  /**
+   * Set to true to automatically generate preview URLs for accepted files.
+   * Preview URLs are created using URL.createObjectURL() and stored in file.preview.
+   * Remember to call URL.revokeObjectURL(file.preview) when done to avoid memory leaks.
+   */
+  generatePreviews: PropTypes.bool,
 
   /**
    * Cb for when the `dragenter` event occurs.
@@ -455,6 +463,7 @@ export function useDropzone(props = {}) {
     noDragEventsBubbling,
     onError,
     validator,
+    generatePreviews,
   } = {
     ...defaultProps,
     ...props,
@@ -725,7 +734,7 @@ export function useDropzone(props = {}) {
 
   const setFiles = useCallback(
     (files, event) => {
-      const acceptedFiles = [];
+      let acceptedFiles = [];
       const fileRejections = [];
 
       files.forEach((file) => {
@@ -757,6 +766,20 @@ export function useDropzone(props = {}) {
         acceptedFiles.splice(0);
       }
 
+      // Generate preview URLs if generatePreviews is enabled
+      if (generatePreviews && acceptedFiles.length > 0) {
+        acceptedFiles = acceptedFiles.map(file => {
+          if (!file.preview) {
+            Object.defineProperty(file, 'preview', {
+              value: URL.createObjectURL(file),
+              writable: false,
+              configurable: true
+            });
+          }
+          return file;
+        });
+      }
+
       dispatch({
         acceptedFiles,
         fileRejections,
@@ -786,6 +809,7 @@ export function useDropzone(props = {}) {
       onDropAccepted,
       onDropRejected,
       validator,
+      generatePreviews,
     ]
   );
 
