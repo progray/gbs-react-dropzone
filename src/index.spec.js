@@ -3000,7 +3000,16 @@ describe("useDropzone() hook", () => {
       rerender(ui(3));
 
       expect(onDropRejectedSpy).not.toHaveBeenCalled();
-      expect(onDropSpy).toHaveBeenCalledWith(images, [], expect.anything());
+      const imagesWithPreview = images.map((file) =>
+        expect.objectContaining({
+          preview: expect.any(String),
+        })
+      );
+      expect(onDropSpy).toHaveBeenCalledWith(
+        imagesWithPreview,
+        [],
+        expect.anything()
+      );
 
       rerender(ui(1));
 
@@ -3047,7 +3056,16 @@ describe("useDropzone() hook", () => {
       );
 
       expect(onDropRejectedSpy).not.toHaveBeenCalled();
-      expect(onDropSpy).toHaveBeenCalledWith(images, [], expect.anything());
+      const imagesWithPreview = images.map((file) =>
+        expect.objectContaining({
+          preview: expect.any(String),
+        })
+      );
+      expect(onDropSpy).toHaveBeenCalledWith(
+        imagesWithPreview,
+        [],
+        expect.anything()
+      );
     });
 
     it("accepts a single files if {multiple} is false and {accept} criteria is met", async () => {
@@ -3077,14 +3095,21 @@ describe("useDropzone() hook", () => {
         )
       );
 
-      expect(onDropSpy).toHaveBeenCalledWith([image], [], expect.anything());
+      const imageWithPreview = expect.objectContaining({
+        preview: expect.any(String),
+      });
+      expect(onDropSpy).toHaveBeenCalledWith(
+        [imageWithPreview],
+        [],
+        expect.anything()
+      );
     });
 
     it("accepts all files if {multiple} is true", async () => {
       const onDropSpy = jest.fn();
 
       const { container } = render(
-        <Dropzone onDrop={onDropSpy}>
+        <Dropzone onDrop={onDropSpy} getFilesFromEvent={getFilesFromEvent}>
           {({ getRootProps, getInputProps }) => (
             <div {...getRootProps()}>
               <input {...getInputProps()} />
@@ -3097,7 +3122,16 @@ describe("useDropzone() hook", () => {
         fireEvent.drop(container.querySelector("div"), createDtWithFiles(files))
       );
 
-      expect(onDropSpy).toHaveBeenCalledWith(files, [], expect.anything());
+      const filesWithPreview = files.map((file) =>
+        expect.objectContaining({
+          preview: expect.any(String),
+        })
+      );
+      expect(onDropSpy).toHaveBeenCalledWith(
+        filesWithPreview,
+        [],
+        expect.anything()
+      );
     });
 
     it("resets {isFileDialogActive} state", async () => {
@@ -3106,7 +3140,7 @@ describe("useDropzone() hook", () => {
       const active = <span ref={activeRef}>I am active</span>;
 
       const { container } = render(
-        <Dropzone onDrop={onDropSpy}>
+        <Dropzone onDrop={onDropSpy} getFilesFromEvent={getFilesFromEvent}>
           {({ getRootProps, getInputProps, isFileDialogActive }) => (
             <div {...getRootProps()}>
               <input {...getInputProps()} />
@@ -3138,6 +3172,7 @@ describe("useDropzone() hook", () => {
             "image/*": [],
           }}
           onDrop={onDropSpy}
+          getFilesFromEvent={getFilesFromEvent}
         >
           {({ getRootProps, getInputProps }) => (
             <div {...getRootProps()}>
@@ -3169,7 +3204,16 @@ describe("useDropzone() hook", () => {
 
       await act(() => fireEvent.drop(dropzone, createDtWithFiles(images)));
 
-      expect(onDropSpy).toHaveBeenCalledWith(images, [], expect.anything());
+      const imagesWithPreview = images.map((file) =>
+        expect.objectContaining({
+          preview: expect.any(String),
+        })
+      );
+      expect(onDropSpy).toHaveBeenCalledWith(
+        imagesWithPreview,
+        [],
+        expect.anything()
+      );
       onDropSpy.mockClear();
 
       await act(() =>
@@ -3177,7 +3221,7 @@ describe("useDropzone() hook", () => {
       );
 
       expect(onDropSpy).toHaveBeenCalledWith(
-        images,
+        imagesWithPreview,
         [
           {
             file: files[0],
@@ -3202,6 +3246,7 @@ describe("useDropzone() hook", () => {
             "image/*": [],
           }}
           onDropAccepted={onDropAcceptedSpy}
+          getFilesFromEvent={getFilesFromEvent}
         >
           {({ getRootProps, getInputProps }) => (
             <div {...getRootProps()}>
@@ -3218,14 +3263,25 @@ describe("useDropzone() hook", () => {
 
       await act(() => fireEvent.drop(dropzone, createDtWithFiles(images)));
 
-      expect(onDropAcceptedSpy).toHaveBeenCalledWith(images, expect.anything());
+      const imagesWithPreview = images.map((file) =>
+        expect.objectContaining({
+          preview: expect.any(String),
+        })
+      );
+      expect(onDropAcceptedSpy).toHaveBeenCalledWith(
+        imagesWithPreview,
+        expect.anything()
+      );
       onDropAcceptedSpy.mockClear();
 
       await act(() =>
         fireEvent.drop(dropzone, createDtWithFiles([...files, ...images]))
       );
 
-      expect(onDropAcceptedSpy).toHaveBeenCalledWith(images, expect.anything());
+      expect(onDropAcceptedSpy).toHaveBeenCalledWith(
+        imagesWithPreview,
+        expect.anything()
+      );
     });
 
     test("onDropRejected callback is invoked if some files are rejected", async () => {
@@ -3237,6 +3293,7 @@ describe("useDropzone() hook", () => {
             "image/*": [],
           }}
           onDropRejected={onDropRejectedSpy}
+          getFilesFromEvent={getFilesFromEvent}
         >
           {({ getRootProps, getInputProps }) => (
             <div {...getRootProps()}>
@@ -3316,7 +3373,16 @@ describe("useDropzone() hook", () => {
         )
       );
 
-      expect(onDropSpy).toHaveBeenCalledWith(images, [], expect.anything());
+      const imagesWithPreview = images.map((file) =>
+        expect.objectContaining({
+          preview: null,
+        })
+      );
+      expect(onDropSpy).toHaveBeenCalledWith(
+        imagesWithPreview,
+        [],
+        expect.anything()
+      );
     });
 
     it("filters files according to {maxSize}", async () => {
@@ -3666,7 +3732,12 @@ describe("useDropzone() hook", () => {
       const onDropSpy = jest.fn();
 
       const { container } = render(
-        <Dropzone validator={validator} onDrop={onDropSpy} multiple={true}>
+        <Dropzone
+          validator={validator}
+          onDrop={onDropSpy}
+          multiple={true}
+          getFilesFromEvent={getFilesFromEvent}
+        >
           {({ getRootProps }) => <div {...getRootProps()} />}
         </Dropzone>
       );
@@ -3835,4 +3906,18 @@ function createThenable() {
     done,
     cancel,
   };
+}
+
+/**
+ * Custom getFilesFromEvent function for testing that doesn't rely on FileSystemFileHandle API
+ * @param {Event} event
+ */
+function getFilesFromEvent(event) {
+  if (event.dataTransfer && event.dataTransfer.files) {
+    return Promise.resolve(Array.from(event.dataTransfer.files));
+  }
+  if (event.target && event.target.files) {
+    return Promise.resolve(Array.from(event.target.files));
+  }
+  return Promise.resolve([]);
 }
