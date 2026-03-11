@@ -27,6 +27,7 @@ import {
   pickerOptionsFromAccept,
   TOO_MANY_FILES_REJECTION,
 } from "./utils/index.js";
+import { generatePreviewUrl, revokePreviewUrl } from "./utils/preview.js";
 
 /**
  * Convenience wrapper component for the `useDropzone` hook
@@ -69,6 +70,7 @@ const defaultProps = {
   validator: null,
   useFsAccessApi: false,
   autoFocus: false,
+  autoGeneratePreview: false,
 };
 
 Dropzone.defaultProps = defaultProps;
@@ -179,6 +181,12 @@ Dropzone.propTypes = {
    * Set to true to focus the root element on render
    */
   autoFocus: PropTypes.bool,
+
+  /**
+   * If true, automatically generate preview URLs for accepted files
+   * The preview URLs will be added to the file objects as `preview` property
+   */
+  autoGeneratePreview: PropTypes.bool,
 
   /**
    * Cb for when the `dragenter` event occurs.
@@ -455,10 +463,14 @@ export function useDropzone(props = {}) {
     noDragEventsBubbling,
     onError,
     validator,
+    autoGeneratePreview,
   } = {
     ...defaultProps,
     ...props,
   };
+
+  // Track preview URLs for cleanup
+  const previewUrlsRef = useRef([]);
 
   const acceptAttr = useMemo(() => acceptPropAsAcceptAttr(accept), [accept]);
   const pickerTypes = useMemo(() => pickerOptionsFromAccept(accept), [accept]);
@@ -723,10 +735,22 @@ export function useDropzone(props = {}) {
     [rootRef, onDragLeave, noDragEventsBubbling]
   );
 
+  // Cleanup preview URLs on unmount
+  useEffect(() => {
+    return () => {
+      previewUrlsRef.current.forEach((url) => revokePreviewUrl(url));
+      previewUrlsRef.current = [];
+    };
+  }, []);
+
   const setFiles = useCallback(
     (files, event) => {
       const acceptedFiles = [];
       const fileRejections = [];
+
+      // Clear existing preview URLs
+      previewUrlsRef.current.forEach((url) => revokePreviewUrl(url));
+      previewUrlsRef.current = [];
 
       files.forEach((file) => {
         const [accepted, acceptError] = fileAccepted(file, acceptAttr);
@@ -734,7 +758,17 @@ export function useDropzone(props = {}) {
         const customErrors = validator ? validator(file) : null;
 
         if (accepted && sizeMatch && !customErrors) {
-          acceptedFiles.push(file);
+          // Generate preview URL if autoGeneratePreview is enabled
+          if (autoGeneratePreview) {
+            const previewUrl = generatePreviewUrl(file);
+            previewUrlsRef.current.push(previewUrl);
+            const fileWithPreview = Object.assign(file, {
+              preview: previewUrl,
+            });
+            acceptedFiles.push(fileWithPreview);
+          } else {
+            acceptedFiles.push(file);
+          }
         } else {
           let errors = [acceptError, sizeError];
 
@@ -752,6 +786,13 @@ export function useDropzone(props = {}) {
       ) {
         // Reject everything and empty accepted files
         acceptedFiles.forEach((file) => {
+          // Revoke preview URLs for files that are going to be rejected
+          if (file.preview) {
+            revokePreviewUrl(file.preview);
+            previewUrlsRef.current = previewUrlsRef.current.filter(
+              (url) => url !== file.preview
+            );
+          }
           fileRejections.push({ file, errors: [TOO_MANY_FILES_REJECTION] });
         });
         acceptedFiles.splice(0);
@@ -786,6 +827,7 @@ export function useDropzone(props = {}) {
       onDropAccepted,
       onDropRejected,
       validator,
+      autoGeneratePreview,
     ]
   );
 
@@ -1031,6 +1073,12 @@ export function useDropzone(props = {}) {
     [inputRef, accept, multiple, onDropCb, disabled]
   );
 
+  // Method to manually revoke preview URLs
+  const revokePreviews = useCallback(() => {
+    previewUrlsRef.current.forEach((url) => revokePreviewUrl(url));
+    previewUrlsRef.current = [];
+  }, []);
+
   return {
     ...state,
     isFocused: isFocused && !disabled,
@@ -1039,6 +1087,7 @@ export function useDropzone(props = {}) {
     rootRef,
     inputRef,
     open: composeHandler(openFileDialog),
+    revokePreviews: composeHandler(revokePreviews),
   };
 }
 

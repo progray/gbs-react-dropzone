@@ -57,6 +57,7 @@ export type DropzoneOptions = Pick<React.HTMLProps<HTMLElement>, PropTypes> & {
   ) => FileError | readonly FileError[] | null;
   useFsAccessApi?: boolean;
   autoFocus?: boolean;
+  autoGeneratePreview?: boolean;
 };
 
 export type DropEvent =
@@ -83,6 +84,7 @@ export type DropzoneState = DropzoneRef & {
 
 export interface DropzoneRef {
   open: () => void;
+  revokePreviews: () => void;
 }
 
 export interface DropzoneRootProps extends React.HTMLAttributes<HTMLElement> {
