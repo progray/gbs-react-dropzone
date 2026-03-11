@@ -29,7 +29,7 @@
     "build": "yarn clean && yarn build:umd && yarn build:es && yarn build:es-package",
     "build:umd": "cross-env NODE_ENV=es rollup -c",
     "build:es": "cross-env BABEL_ENV=es babel ./src --out-dir ./dist/es --ignore '**/*.spec.js'",
-    "build:es-package": "echo '{\"type\":\"module\"}' > dist/es/package.json",
+    "build:es-package": "node -e \"require('fs').writeFileSync('dist/es/package.json', '{\\\"type\\\":\\\"module\\\"}\\n')\"",
     "start": "styleguidist server",
     "styleguide": "styleguidist build",
     "test": "cross-env NODE_ENV=test yarn lint && jest --coverage && yarn typescript",
@@ -188,6 +188,7 @@
     "rimraf": "^3.0.2",
     "rollup": "^2.66.1",
     "rollup-plugin-terser": "^7.0.2",
+    "sass": "^1.97.3",
     "semantic-release": "^25.0.2",
     "size-limit": "^7.0.5",
     "style-loader": "^3.3.1",
@@ -206,6 +207,7 @@
   ],
   "packageManager": "yarn@1.22.22",
   "resolutions": {
-    "node-sass": "^9.0.0"
+    "node-sass": "npm:sass@^1.70.0",
+    "sass": "^1.70.0"
   }
 }

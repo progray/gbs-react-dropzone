@@ -358,5 +358,54 @@ export function isExt(v) {
  */
 
 /**
+ * Check if the file is an image.
+ * @param {File} file
+ * @returns {boolean}
+ */
+export function isImage(file) {
+  return file.type.startsWith("image/");
+}
+
+/**
+ * Check if the file is a PDF.
+ * @param {File} file
+ * @returns {boolean}
+ */
+export function isPDF(file) {
+  return file.type === "application/pdf";
+}
+
+/**
+ * Check if the file can be previewed.
+ * @param {File} file
+ * @returns {boolean}
+ */
+export function canPreview(file) {
+  return isImage(file) || isPDF(file);
+}
+
+/**
+ * Generate a preview URL for a file.
+ * @param {File} file
+ * @returns {string|null}
+ */
+export function generatePreview(file) {
+  if (canPreview(file)) {
+    return URL.createObjectURL(file);
+  }
+  return null;
+}
+
+/**
+ * Revoke a preview URL to free up memory.
+ * @param {string} url
+ */
+export function revokePreview(url) {
+  if (url) {
+    URL.revokeObjectURL(url);
+  }
+}
+
+/**
  * @typedef {"file-invalid-type"|"file-too-large"|"file-too-small"|"too-many-files"} ErrorCode
  */

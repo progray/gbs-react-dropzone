@@ -26,6 +26,11 @@ import {
   onDocumentDragOver,
   pickerOptionsFromAccept,
   TOO_MANY_FILES_REJECTION,
+  generatePreview,
+  revokePreview,
+  canPreview,
+  isImage,
+  isPDF,
 } from "./utils/index.js";
 
 /**
@@ -486,9 +491,9 @@ export function useDropzone(props = {}) {
 
   const fsAccessApiWorksRef = useRef(
     typeof window !== "undefined" &&
-      window.isSecureContext &&
-      useFsAccessApi &&
-      canUseFileSystemAccessAPI()
+    window.isSecureContext &&
+    useFsAccessApi &&
+    canUseFileSystemAccessAPI()
   );
 
   // Update file dialog active state when the window is focused on
@@ -593,7 +598,7 @@ export function useDropzone(props = {}) {
     if (!disabled && autoFocus && rootRef.current) {
       rootRef.current.focus();
     }
-    return () => {};
+    return () => { };
   }, [rootRef, autoFocus, disabled]);
 
   const onErrCb = useCallback(
@@ -676,7 +681,7 @@ export function useDropzone(props = {}) {
       if (hasFiles && event.dataTransfer) {
         try {
           event.dataTransfer.dropEffect = "copy";
-        } catch {} /* eslint-disable-line no-empty */
+        } catch { } /* eslint-disable-line no-empty */
       }
 
       if (hasFiles && onDragOver) {
@@ -734,7 +739,11 @@ export function useDropzone(props = {}) {
         const customErrors = validator ? validator(file) : null;
 
         if (accepted && sizeMatch && !customErrors) {
-          acceptedFiles.push(file);
+          // Add preview URL to the file
+          const fileWithPreview = Object.assign(file, {
+            preview: generatePreview(file),
+          });
+          acceptedFiles.push(fileWithPreview);
         } else {
           let errors = [acceptError, sizeError];
 
@@ -1031,6 +1040,17 @@ export function useDropzone(props = {}) {
     [inputRef, accept, multiple, onDropCb, disabled]
   );
 
+  // Cleanup preview URLs when the component unmounts or files change
+  useEffect(() => {
+    return () => {
+      state.acceptedFiles.forEach((file) => {
+        if (file.preview) {
+          revokePreview(file.preview);
+        }
+      });
+    };
+  }, [state.acceptedFiles]);
+
   return {
     ...state,
     isFocused: isFocused && !disabled,
@@ -1098,6 +1118,6 @@ function reducer(state, action) {
   }
 }
 
-function noop() {}
+function noop() { }
 
 export { ErrorCode } from "./utils/index.js";
